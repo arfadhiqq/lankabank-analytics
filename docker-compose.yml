@@ -1,0 +1,28 @@
+# LankaBank Analytics - local stack
+# Phase 1: only the source database. More services are added in later phases.
+services:
+  source-db:
+    image: postgres:16            # you already have this image
+    container_name: lankabank-source-db
+    environment:
+      POSTGRES_USER: ${SOURCE_DB_USER:-bank}
+      POSTGRES_PASSWORD: ${SOURCE_DB_PASSWORD:-bank}
+      POSTGRES_DB: ${SOURCE_DB_NAME:-corebank}
+    ports:
+      - "${SOURCE_DB_PORT:-5433}:5432"   # 5433 on your laptop, so it won't clash with other Postgres containers
+    volumes:
+      - source_db_data:/var/lib/postgresql/data
+      - ./source_db/init:/docker-entrypoint-initdb.d:ro   # runs 01_schema.sql on FIRST start only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SOURCE_DB_USER:-bank} -d ${SOURCE_DB_NAME:-corebank}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 1g               # keep the laptop responsive
+    restart: unless-stopped
+
+volumes:
+  source_db_data:

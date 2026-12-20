@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+# secrets
+.env
+# data / warehouse files (rebuilt from code, never committed)
+data/
+*.duckdb
+*.duckdb.wal
+# dbt
+target/
+dbt_packages/
+logs/
+# OS / editor
+.DS_Store
+.vscode/
