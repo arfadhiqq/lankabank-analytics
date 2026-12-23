@@ -1,0 +1,18 @@
+version: 2
+sources:
+  - name: raw
+    description: "Raw change-log tables loaded by extract_load/extract_load.py (one row per extracted version)."
+    schema: raw
+    loaded_at_field: _loaded_at
+    freshness:                      # `dbt source freshness` warns if the pipeline stopped running
+      warn_after: {count: 24, period: hour}
+      error_after: {count: 48, period: hour}
+    tables:
+      - name: branches
+      - name: customers
+      - name: accounts
+      - name: loans
+      - name: transactions
+        columns:
+          - name: transaction_id
+            data_tests: [unique, not_null]

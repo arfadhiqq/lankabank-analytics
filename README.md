@@ -15,7 +15,7 @@ An end-to-end analytics platform for a **synthetic Sri Lankan bank**, built only
         v
  DuckDB  marts (star schema)            <- Phase 4-5
         |
-        +--> Dashboard (Metabase / Superset / Evidence)  <- Phase 7
+        +--> Dashboard (Streamlit)      <- Phase 7
  Orchestration: Dagster                 <- Phase 6
  CI: GitHub Actions (lint, tests, dbt build)  <- Phase 8
 ```
@@ -24,12 +24,13 @@ An end-to-end analytics platform for a **synthetic Sri Lankan bank**, built only
 
 - [x] Phase 1 - Source database in Docker
 - [x] Phase 2 - Synthetic data generator + daily simulator
-- [ ] Phase 3 - Incremental extract & load into DuckDB
-- [ ] Phase 4 - dbt staging models + tests
-- [ ] Phase 5 - Star schema marts, SCD2 snapshot, incremental fact
-- [ ] Phase 6 - Orchestration
-- [ ] Phase 7 - Dashboard
-- [ ] Phase 8 - CI/CD, docs, demo video
+- [x] Phase 3 - Incremental extract & load into DuckDB
+- [x] Phase 4 - dbt staging models + tests
+- [x] Phase 5 - Star schema marts, SCD2 snapshot, incremental fact
+- [x] Phase 6 - Orchestration (Dagster)
+- [x] Phase 7 - Dashboard (Streamlit)
+- [x] Phase 8 - CI (GitHub Actions), tests
+- [ ] Demo video + screenshots
 
 ## Quick start
 
@@ -40,7 +41,27 @@ uv sync          # create the Python environment
 make seed        # ~3,000 customers, 180 days, ~700k transactions (~20-40 s)
 make simulate    # add one new business day
 make psql        # explore the data (see source_db/explore.sql)
+make pipeline    # extract/load -> dbt build (models, SCD2 snapshot, 50+ tests)
+make day         # simulate a day + run the pipeline (repeat to grow history)
+make dashboard   # http://localhost:8501
+make dagster     # http://localhost:3000  (orchestrated, scheduled daily 19:00)
+make docs        # dbt docs + lineage graph on http://localhost:8080
+make test        # pytest: counts, idempotency, exact decimals
+make fresh       # re-seed source and rebuild the warehouse from zero
 ```
+
+## Warehouse layers (dbt)
+
+| Layer | Models | Materialisation |
+|---|---|---|
+| staging | `stg_core__*`: latest version per key, cleaned emails/phones/cities | view |
+| snapshots | `snap_customers`: SCD Type 2 history | snapshot |
+| marts | `dim_date`, `dim_branch`, `dim_customer` (SCD2), `dim_account`, `fct_transactions` (incremental), `fct_loans` | table |
+| reports | `rpt_branch_daily`, `rpt_loan_portfolio` | table |
+
+Data quality: generic tests (unique, not_null, relationships, accepted_values), singular tests
+(one current version per customer, no overlapping SCD2 versions, fact-to-source reconciliation),
+a dbt unit test for the cleaning logic, and source freshness checks.
 
 ## Source data model (core schema)
 

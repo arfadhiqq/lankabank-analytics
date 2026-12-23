@@ -1,0 +1,51 @@
+# Runs on every push / pull request: lint -> spin up Postgres -> seed small data
+# -> extract/load -> dbt build (models + snapshot + all tests) -> pytest.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bank
+          POSTGRES_PASSWORD: bank
+          POSTGRES_DB: corebank
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bank -d corebank"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      SOURCE_DB_HOST: localhost
+      SOURCE_DB_PORT: "5433"
+      SOURCE_DB_NAME: corebank
+      SOURCE_DB_USER: bank
+      SOURCE_DB_PASSWORD: bank
+      PGPASSWORD: bank
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync
+      - name: Lint (ruff)
+        run: uvx ruff check generator extract_load orchestration dashboard tests
+      - name: Create source schema
+        run: psql -h localhost -p 5433 -U bank -d corebank -f source_db/init/01_schema.sql
+      - name: Seed a small dataset
+        run: cd generator && uv run python generate_initial.py --customers 300 --days 30 --reset
+      - name: Extract & load
+        run: uv run python extract_load/extract_load.py
+      - name: Simulate a day + incremental load (exercises SCD2 and incremental paths)
+        run: |
+          cd generator && uv run python simulate_day.py && cd ..
+          uv run python extract_load/extract_load.py
+      - name: dbt build
+        run: cd warehouse && uv run dbt build --profiles-dir .
+      - name: pytest
+        run: uv run pytest -v

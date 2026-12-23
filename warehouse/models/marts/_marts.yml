@@ -1,0 +1,38 @@
+version: 2
+models:
+  - name: dim_date
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+  - name: dim_branch
+    columns:
+      - name: branch_id
+        data_tests: [unique, not_null]
+  - name: dim_customer
+    description: "SCD Type 2. One row per customer version; exactly one is_current row per customer."
+    columns:
+      - name: customer_sk
+        data_tests: [unique, not_null]
+  - name: dim_account
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+  - name: fct_transactions
+    description: "One row per transaction, linked to the customer version valid at transaction time."
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: customer_sk
+        description: "Must never be null: every transaction must find its customer version."
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_customer'), field: customer_sk}}
+      - name: date_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: amount
+        data_tests: [not_null]
+  - name: fct_loans
+    columns:
+      - name: loan_id
+        data_tests: [unique, not_null]

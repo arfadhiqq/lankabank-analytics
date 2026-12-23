@@ -15,3 +15,6 @@ logs/
 # OS / editor
 .DS_Store
 .vscode/
+.dagster/*
+!.dagster/.gitkeep
+.user.yml

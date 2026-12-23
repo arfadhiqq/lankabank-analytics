@@ -14,9 +14,16 @@ import time
 from datetime import date, datetime, timedelta
 
 import numpy as np
-
-from common import (ACCOUNT_TYPES, CITIES, LOAN_PRODUCTS, copy_rows,
-                    generate_transactions_for_day, get_conn, make_person, wchoice)
+from common import (
+    ACCOUNT_TYPES,
+    CITIES,
+    LOAN_PRODUCTS,
+    copy_rows,
+    generate_transactions_for_day,
+    get_conn,
+    make_person,
+    wchoice,
+)
 
 
 def parse_args():
@@ -146,7 +153,8 @@ def main():
         total = 0
         day = start_day
         while day <= end_day:
-            open_accts = [(a, t, s) for a, t, s, o in accts if o <= day]
+            # accounts transact from the day AFTER they open (keeps txns after the customer's valid_from)
+            open_accts = [(a, t, s) for a, t, s, o in accts if o < day]
             rows = ((*r, r[1] + timedelta(seconds=random.randint(1, 30)))
                     for r in generate_transactions_for_day(day, open_accts))
             total += copy_rows(conn, "core.transactions", cols, rows)

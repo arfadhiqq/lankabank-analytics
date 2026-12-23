@@ -1,0 +1,78 @@
+version: 2
+models:
+  - name: stg_core__customers
+    description: "Latest version of each customer, cleaned (email, phone, city casing)."
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: segment
+        data_tests:
+          - accepted_values: {arguments: {values: ['RETAIL', 'PREMIER', 'SME']}}
+      - name: risk_rating
+        data_tests:
+          - accepted_values: {arguments: {values: ['LOW', 'MEDIUM', 'HIGH']}}
+      - name: phone
+        description: "Normalised to 10 digits starting with 0."
+      - name: home_branch_id
+        data_tests:
+          - relationships: {arguments: {to: ref('stg_core__branches'), field: branch_id}}
+  - name: stg_core__branches
+    columns:
+      - name: branch_id
+        data_tests: [unique, not_null]
+  - name: stg_core__accounts
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: account_status
+        data_tests:
+          - accepted_values: {arguments: {values: ['ACTIVE', 'DORMANT', 'CLOSED']}}
+      - name: customer_id
+        data_tests:
+          - relationships: {arguments: {to: ref('stg_core__customers'), field: customer_id}}
+  - name: stg_core__loans
+    columns:
+      - name: loan_id
+        data_tests: [unique, not_null]
+      - name: loan_status
+        data_tests:
+          - accepted_values: {arguments: {values: ['ACTIVE', 'CLOSED', 'NPL']}}
+  - name: stg_core__transactions
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: direction
+        data_tests:
+          - accepted_values: {arguments: {values: ['CR', 'DR']}}
+      - name: account_id
+        data_tests:
+          - relationships: {arguments: {to: ref('stg_core__accounts'), field: account_id}}
+
+# dbt UNIT TESTS (dbt >= 1.8): test the SQL logic with tiny hand-written inputs,
+# without needing real data. Run only these with:  dbt test --select test_type:unit
+unit_tests:
+  - name: test_customer_cleaning
+    description: "Dirty emails, phones and cities are normalised; only the latest version is kept."
+    model: stg_core__customers
+    given:
+      - input: source('raw', 'customers')
+        rows:
+          - {customer_id: 1, customer_code: C1, first_name: "Aysha ", last_name: Iqbal, gender: F,
+             date_of_birth: "1995-05-01", email: "  AYSHA.IQBAL1@EXAMPLE.COM ", phone: "+94 77 1234567",
+             city: COLOMBO, segment: retail, risk_rating: low, home_branch_id: 1,
+             created_at: "2026-01-01 09:00:00", updated_at: "2026-01-01 09:00:00", _loaded_at: "2026-01-01 20:00:00"}
+          # newer version of customer 1 -> this is the one staging must keep
+          - {customer_id: 1, customer_code: C1, first_name: "Aysha ", last_name: Iqbal, gender: F,
+             date_of_birth: "1995-05-01", email: "  AYSHA.IQBAL1@EXAMPLE.COM ", phone: "+94 77 1234567",
+             city: COLOMBO, segment: PREMIER, risk_rating: low, home_branch_id: 1,
+             created_at: "2026-01-01 09:00:00", updated_at: "2026-02-01 18:00:00", _loaded_at: "2026-02-01 20:00:00"}
+          - {customer_id: 2, customer_code: C2, first_name: Kasun, last_name: Perera, gender: M,
+             date_of_birth: "1990-01-01", email: "", phone: "0712345678",
+             city: kandy, segment: SME, risk_rating: HIGH, home_branch_id: 2,
+             created_at: "2026-01-01 09:00:00", updated_at: "2026-01-01 09:00:00", _loaded_at: "2026-01-01 20:00:00"}
+    expect:
+      rows:
+        - {customer_id: 1, full_name: "Aysha Iqbal", email: "aysha.iqbal1@example.com",
+           phone: "0771234567", city: Colombo, segment: PREMIER, risk_rating: LOW}
+        - {customer_id: 2, full_name: "Kasun Perera", email: null,
+           phone: "0712345678", city: Kandy, segment: SME, risk_rating: HIGH}

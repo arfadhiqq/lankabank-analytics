@@ -1,0 +1,12 @@
+# SCD Type 2 on customers.
+# Each `dbt snapshot` run compares the current customer rows with the last stored
+# version. If updated_at moved, the old row gets dbt_valid_to filled and a new row is
+# inserted. Result: full history of segment / risk / city changes.
+snapshots:
+  - name: snap_customers
+    relation: ref('stg_core__customers')
+    config:
+      unique_key: customer_id
+      strategy: timestamp
+      updated_at: updated_at
+      hard_deletes: invalidate

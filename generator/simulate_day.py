@@ -11,7 +11,7 @@ Each simulated day:
   - updates loans (days past due, outstanding, NPL status)
   - makes some accounts DORMANT or CLOSED
 
-Changed rows get updated_at = now(), which is what the incremental extractor
+Changed rows get updated_at = <simulated day> 18:00, which is what the incremental extractor
 and the dbt snapshot use to detect changes.
 """
 import argparse
@@ -19,9 +19,17 @@ import random
 from datetime import datetime, timedelta
 
 import numpy as np
-
-from common import (ACCOUNT_TYPES, RISK, SEGMENTS, city_choice, copy_rows,
-                    generate_transactions_for_day, get_conn, make_person, wchoice)
+from common import (
+    ACCOUNT_TYPES,
+    RISK,
+    SEGMENTS,
+    city_choice,
+    copy_rows,
+    generate_transactions_for_day,
+    get_conn,
+    make_person,
+    wchoice,
+)
 
 
 def simulate_one_day(conn):
@@ -29,7 +37,11 @@ def simulate_one_day(conn):
     if last is None:
         raise SystemExit("No transactions yet - run generate_initial.py first.")
     day = last + timedelta(days=1)
-    now = datetime.now()
+    # Business clock: the simulated day's end-of-day batch runs at 18:00.
+    # Using the simulated date (not the wall clock) keeps updated_at, created_at
+    # and txn_ts on the same timeline, which SCD2 joins depend on.
+    now = datetime.combine(day, datetime.min.time()) + timedelta(hours=18)
+    onboard_ts = datetime.combine(day, datetime.min.time()) + timedelta(hours=7)
     stats = {}
 
     # ---- 1. new customers (+1 account each) ----
@@ -44,14 +56,14 @@ def simulate_one_day(conn):
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING customer_id""",
             (f"C{next_code + i:08d}", p["first_name"], p["last_name"], p["gender"], p["date_of_birth"],
              p["email"], p["phone"], p["city"], p["segment"], p["risk_rating"],
-             random.choice(branch_ids), now, now)).fetchone()[0]
+             random.choice(branch_ids), onboard_ts, onboard_ts)).fetchone()[0]
         acct_no = conn.execute("SELECT max(account_number)::bigint + 1 FROM core.accounts").fetchone()[0]
         conn.execute("""
             INSERT INTO core.accounts (account_number, customer_id, branch_id, account_type, currency,
                 status, opened_date, created_at, updated_at)
             SELECT %s, %s, home_branch_id, %s, 'LKR', 'ACTIVE', %s, %s, %s
             FROM core.customers WHERE customer_id = %s""",
-            (str(acct_no), cid, wchoice(ACCOUNT_TYPES), day, now, now, cid))
+            (str(acct_no), cid, wchoice(ACCOUNT_TYPES), day, onboard_ts, onboard_ts, cid))
     stats["new_customers"] = n_new
 
     # ---- 2. customer attribute changes (SCD2 material) ----
@@ -102,8 +114,9 @@ def simulate_one_day(conn):
     accts = conn.execute("""
         SELECT a.account_id, a.account_type, c.segment
         FROM core.accounts a JOIN core.customers c USING (customer_id)
-        WHERE a.status = 'ACTIVE' AND a.opened_date <= %s""", (day,)).fetchall()
-    rows = ((*r, now) for r in generate_transactions_for_day(day, accts))
+        WHERE a.status = 'ACTIVE' AND a.opened_date < %s""", (day,)).fetchall()
+    rows = ((*r, r[1] + timedelta(seconds=random.randint(1, 30)))
+            for r in generate_transactions_for_day(day, accts))
     stats["transactions"] = copy_rows(conn, "core.transactions",
         ["account_id", "txn_ts", "txn_type", "channel", "direction", "amount", "description", "created_at"],
         rows)

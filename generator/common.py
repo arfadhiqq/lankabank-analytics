@@ -2,7 +2,6 @@
 
 Everything here is FAKE data. No real customers, no real bank data.
 """
-import io
 import os
 import random
 from datetime import date, datetime, timedelta
@@ -30,11 +29,10 @@ def copy_rows(conn: psycopg.Connection, table: str, columns: list[str], rows) ->
     """Bulk-load rows with Postgres COPY (much faster than INSERT per row)."""
     n = 0
     cols = ", ".join(columns)
-    with conn.cursor() as cur:
-        with cur.copy(f"COPY {table} ({cols}) FROM STDIN") as cp:
-            for r in rows:
-                cp.write_row(r)
-                n += 1
+    with conn.cursor() as cur, cur.copy(f"COPY {table} ({cols}) FROM STDIN") as cp:
+        for r in rows:
+            cp.write_row(r)
+            n += 1
     return n
 
 

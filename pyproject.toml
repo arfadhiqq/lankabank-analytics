@@ -4,7 +4,32 @@ version = "0.1.0"
 description = "End-to-end analytics platform for a synthetic Sri Lankan bank"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "dagster>=1.13.35",
+    "dagster-dbt>=0.29.35",
+    "dagster-webserver>=1.13.35",
+    "dbt-core>=1.10",
+    "dbt-duckdb>=1.9",
+    "duckdb>=2.0.1",
     "numpy>=2.0",
+    "pandas>=3.1.2",
+    "plotly>=7.2.0",
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.0",
+    "streamlit>=1.68.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]   # pycodestyle, pyflakes, import order, bugbear, pyupgrade
+ignore = ["E402"]                      # scripts adjust sys.path before importing
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

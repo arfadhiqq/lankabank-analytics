@@ -1,0 +1,29 @@
+name: lankabank
+version: "1.0.0"
+profile: lankabank
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  lankabank:
+    staging:
+      +schema: staging
+      +materialized: view        # cheap, always fresh, just cleaning/renaming
+    intermediate:
+      +schema: intermediate
+      +materialized: ephemeral   # inlined as CTEs, not stored
+    marts:
+      +schema: marts
+      +materialized: table       # what BI tools read: fast, stored
+
+snapshots:
+  lankabank:
+    +target_schema: snapshots
+
+flags:
+  send_anonymous_usage_stats: false
