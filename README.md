@@ -1,3 +1,5 @@
+![CI](https://github.com/arfadhiqq/lankabank-analytics/actions/workflows/ci.yml/badge.svg)
+
 # LankaBank Analytics Platform
 
 An end-to-end analytics platform for a **synthetic Sri Lankan bank**, built only with free, open-source tools on a laptop.
