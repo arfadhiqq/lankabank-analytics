@@ -4,16 +4,19 @@
 
 ```mermaid
 flowchart LR
-  SIM[Simulator<br/>generate_initial / simulate_day] --> PG[(Postgres<br/>core banking OLTP)]
-  PG -->|incremental EL<br/>watermarks, idempotent| RAW[(DuckDB raw<br/>append-only change log)]
-  RAW --> STG[dbt staging<br/>clean + latest version]
-  STG --> SNAP[dbt snapshot<br/>SCD2 customers]
-  STG --> MARTS[dbt marts<br/>star schema]
+  SIM["Simulator<br/>generate_initial.py / simulate_day.py"] --> PG["Postgres<br/>core banking OLTP"]
+  PG -->|"Incremental extract/load<br/>watermarks + idempotency"| RAW["DuckDB raw<br/>append-only row versions"]
+  RAW --> STG["dbt staging views<br/>cleaned latest source versions"]
+  STG --> SNAP["dbt snapshot<br/>customer SCD Type 2 history"]
+  STG --> MARTS["dbt marts<br/>dimensions + facts"]
   SNAP --> MARTS
-  MARTS --> RPT[report marts]
-  RPT --> DASH[Streamlit dashboard]
-  DAG[Dagster - daily 19:00] -.orchestrates.-> SIM
-  CI[GitHub Actions] -.tests every push.-> MARTS
+  MARTS --> RPT["Reporting marts<br/>rpt_branch_daily / rpt_loan_portfolio"]
+  RPT --> DASH["Streamlit dashboard<br/>reporting marts"]
+  MARTS -->|"Current customer segments"| DASH
+  DAG["Dagster<br/>daily 19:00 Asia/Colombo"] -. orchestrates .-> SIM
+  DAG -. orchestrates .-> RAW
+  DAG -. orchestrates .-> MARTS
+  CI["GitHub Actions<br/>push to main + pull requests"] -. runs seed, EL, dbt build, pytest .-> MARTS
 ```
 
 An end-to-end analytics platform for a **synthetic Sri Lankan bank**, built only with free, open-source tools on a laptop.
